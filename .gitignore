@@ -1,0 +1,25 @@
+# ─── build output ─────────────────────────────────────────────────────────────
+build/
+.claude/
+
+# ─── signing config (developer-specific, never commit) ────────────────────────
+config.mk
+provisionprofiles/
+
+# ─── generated files ──────────────────────────────────────────────────────────
+entitlements.plist
+
+# ─── TLS private keys ─────────────────────────────────────────────────────────
+**/*.key
+
+# ─── macOS ────────────────────────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# ─── Vim ──────────────────────────────────────────────────────────────────────
+*.swp
+*.swo
+*~
+.netrwhist

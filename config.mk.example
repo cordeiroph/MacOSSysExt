@@ -1,0 +1,54 @@
+# config.mk — copy this file to config.mk and fill in your values.
+#
+# config.mk is gitignored and must NEVER be committed — it contains
+# developer-specific signing identities and provisioning profile paths.
+#
+# ─── Where to find each value ─────────────────────────────────────────────────
+#
+#  TEAM_ID
+#    Xcode → Settings → Accounts → select your Apple ID → Team ID (10-char string)
+#    Also visible at developer.apple.com → Account → Membership details.
+#
+#  BUNDLE_ID
+#    The reverse-DNS identifier you registered for this system extension, e.g.
+#    com.example.myapp.sysext. Must match the App ID on developer.apple.com.
+#
+#  SIGN_IDENTITY
+#    The full name of your "Developer ID Application" certificate as it appears
+#    in Keychain Access, e.g. "Developer ID Application: Jane Smith (AB12CD34EF)".
+#    Used for distribution / notarization builds (make sign / make notarize).
+#
+#  DEV_SIGN_IDENTITY
+#    The full name of your "Apple Development" certificate from Keychain Access,
+#    e.g. "Apple Development: Jane Smith (XY98ZW76UV)".
+#    Used for development builds (make dev / make dev-adhoc).
+#
+#  PROVISION_PROFILE
+#    Local path to the distribution provisioning profile (.provisionprofile)
+#    downloaded from developer.apple.com → Certificates, Identifiers & Profiles.
+#    Must include the com.apple.developer.endpoint-security.client entitlement.
+#
+#  DEV_PROVISION_PROFILE
+#    Local path to the development provisioning profile used by make dev.
+#    Must also include com.apple.developer.endpoint-security.client.
+#    See https://developer.apple.com/contact/request/system-extension for
+#    the Apple approval process required to get this entitlement.
+#
+#  NOTARY_PROFILE
+#    Keychain profile name created via:
+#      xcrun notarytool store-credentials <profile-name> \
+#        --apple-id you@example.com --team-id <TEAM_ID> --password <app-specific-password>
+#    Used by make notarize.
+#
+# ──────────────────────────────────────────────────────────────────────────────
+
+TEAM_ID               :=
+BUNDLE_ID             :=
+
+SIGN_IDENTITY         :=
+DEV_SIGN_IDENTITY     :=
+
+PROVISION_PROFILE     :=
+DEV_PROVISION_PROFILE :=
+
+NOTARY_PROFILE        :=
