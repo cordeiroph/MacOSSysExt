@@ -48,7 +48,7 @@ macosSysExt/
 │   ├── eventbus/      # client registry, fan-out, compiled path filtering, drop counter
 │   ├── authagg/       # AUTH decision aggregation with per-event timeout
 │   ├── certpin/       # SPKI SHA-256 certificate pinning helpers
-│   ├── controler/     # wires all components; adapter types for each interface boundary
+│   ├── controller/     # wires all components; adapter types for each interface boundary
 │   └── grpc/          # gRPC transport; session ID generation; TLS/mTLS; serve-error propagation
 └── pkg/
     └── monitor/       # shared message types (JSON-over-gRPC); service definition
@@ -62,12 +62,12 @@ macosSysExt/
 | `eventbus` | Thread-safe registry of connected sessions; tracks a reference-counted union of active event types; `Add` returns newly-needed types, `Remove` returns now-unused types; fans events out with per-client type and path filtering (patterns compiled at subscription time); 1 ms grace period before dropping; per-client drop counter |
 | `authagg` | Collects `allow/deny` votes from exactly the sessions that received each AUTH event; resolves immediately on first deny, after all-allow, or after 4 s timeout; handles client disconnect mid-vote |
 | `certpin` | Loads SPKI SHA-256 pins from PEM cert files; provides `VerifyPeerCertificate` callbacks for mTLS pinning on both client and server |
-| `controler` | Wires components via thin adapter types (`esEventReceiver`, `grpcMessageHandler`); drives sysext subscribe/unsubscribe as clients connect and disconnect; owns component lifecycle; monitors for fatal gRPC serve errors |
+| `controller` | Wires components via thin adapter types (`esEventReceiver`, `grpcMessageHandler`); drives sysext subscribe/unsubscribe as clients connect and disconnect; owns component lifecycle; monitors for fatal gRPC serve errors |
 | `grpc` | gRPC bidirectional stream; 5 ms fast-fail detection in `Init`; exposes `ServeErr()` channel for late failures; constant-time bearer token check; TCP and Unix socket support; optional TLS/mTLS |
 
 ### Adapter types
 
-`controler` uses two thin adapter structs to make each interface boundary explicit:
+`controller` uses two thin adapter structs to make each interface boundary explicit:
 
 ```
 Handler ──► esEventReceiver    ──► sysext.EventReceiver
@@ -295,7 +295,7 @@ The kernel subscription tracks the union of all connected clients' `event_types`
 | Client A disconnects | `es_unsubscribe(AUTH_OPEN)` — no other client wants it |
 | Client B disconnects | `es_unsubscribe(AUTH_EXEC, NOTIFY_FORK)` — no clients remain |
 
-Reference counts are maintained atomically inside `EventBus`. The caller (`controler`) drives the actual `sysext.Subscribe`/`sysext.Unsubscribe` calls based on the delta returned by `bus.Add` and `bus.Remove`.
+Reference counts are maintained atomically inside `EventBus`. The caller (`controller`) drives the actual `sysext.Subscribe`/`sysext.Unsubscribe` calls based on the delta returned by `bus.Add` and `bus.Remove`.
 
 ## AUTH decision protocol
 
@@ -415,8 +415,8 @@ case pb.ESEventNotifyCreate:
 ### 5. (Optional) `cmd/client/main.go` — display the new event in the sample client
 
 ```go
-case notif.Create != nil:
-    fmt.Printf("CREATE  pid=%-6d %s\n", notif.Pid, notif.Create.Path)
+case n.Create != nil:
+    args = append(args, "file", n.Create.Path)
 ```
 
 That's all. The subscription plumbing (sysext subscribe/unsubscribe, eventbus ref-counting, aggregator) is generic and requires no changes.
@@ -424,17 +424,17 @@ That's all. The subscription plumbing (sysext subscribe/unsubscribe, eventbus re
 ## Development
 
 ```bash
-# Run all tests (non-CGo packages)
-go test ./internal/eventbus/... ./internal/authagg/... ./internal/grpc/... ./pkg/monitor/...
+# Run all tests (non-CGo packages; runs on any platform)
+go test ./internal/eventbus/... ./internal/authagg/... ./internal/controller/... ./internal/grpc/... ./pkg/monitor/...
 
 # Race detector (recommended before merging)
-go test -race ./internal/eventbus/... ./internal/authagg/...
+go test -race ./internal/eventbus/... ./internal/authagg/... ./internal/controller/...
 
-# Full test suite (requires macOS + ES entitlement for sysext/controler)
+# Full test suite (requires macOS + ES entitlement for the sysext package)
 go test ./...
 
 # Vet
 go vet ./...
 ```
 
-The `sysext` and `controler` packages require CGo and the Endpoint Security framework (macOS only). All other packages (`eventbus`, `authagg`, `certpin`, `grpc`, `monitor`) have no CGo dependency and can be tested on any platform.
+The `sysext` package requires CGo and the Endpoint Security framework (macOS only). All other packages (`eventbus`, `authagg`, `certpin`, `controller`, `grpc`, `monitor`) have no CGo dependency and can be tested on any platform.
