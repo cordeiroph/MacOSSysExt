@@ -1,0 +1,96 @@
+// NOTE: This file is documentation-only.
+// The canonical source of truth is pkg/monitor/messages.go.
+// This file is NOT compiled — a custom JSON codec is used instead of protoc.
+
+syntax = "proto3";
+
+package monitor;
+
+option go_package = "github.com/pedrocordeiro/macosSysExt/pkg/monitor";
+
+// ─── Service ─────────────────────────────────────────────────────────────────
+
+service ESMonitor {
+  // Subscribe is a bidirectional stream.
+  // • Client → Server: first message is a SubscriptionConfig, subsequent
+  //   messages are AuthDecision responses for pending AUTH events, or a
+  //   Disconnect request.
+  // • Server → Client: EventNotification for every matching ES event.
+  rpc Subscribe(stream ClientMessage) returns (stream EventNotification);
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum ESEventType {
+  ES_EVENT_UNKNOWN        = 0;
+  ES_EVENT_NOTIFY_OPEN    = 1;
+  ES_EVENT_AUTH_OPEN      = 2;
+  ES_EVENT_NOTIFY_EXEC    = 3;
+  ES_EVENT_AUTH_EXEC      = 4;
+  ES_EVENT_NOTIFY_FORK    = 5;
+  ES_EVENT_NOTIFY_EXIT    = 6;
+  ES_EVENT_AUTH_UNLINK    = 7;
+  ES_EVENT_NOTIFY_UNLINK  = 8;
+  ES_EVENT_AUTH_RENAME    = 9;
+  ES_EVENT_NOTIFY_RENAME  = 10;
+  ES_EVENT_NOTIFY_WRITE   = 11;
+  ES_EVENT_AUTH_WRITE     = 12;
+}
+
+// ─── Client → Server messages ────────────────────────────────────────────────
+
+message ClientMessage {
+  oneof message {
+    SubscriptionConfig subscribe = 1;
+    AuthDecision       decision  = 2;
+  }
+  // disconnect requests a graceful close of the stream (not in oneof
+  // because it carries no data beyond the bool).
+  bool disconnect = 3;
+}
+
+// SubscriptionConfig is the first message sent after opening the stream.
+message SubscriptionConfig {
+  string             id          = 1;  // unique client identifier
+  repeated ESEventType event_types = 2;
+  // ignored_process_paths: skip events from these process paths/names.
+  repeated string    ignored_process_paths = 3;
+  // watched_process_paths: if non-empty, only dispatch events from these
+  // process paths/names.
+  repeated string    watched_process_paths = 4;
+}
+
+// AuthDecision resolves a pending AUTH event identified by event_id.
+message AuthDecision {
+  string event_id = 1;
+  bool   allow    = 2;
+}
+
+// ─── Server → Client messages ────────────────────────────────────────────────
+
+message EventNotification {
+  // event_id is non-empty for AUTH events; use it in AuthDecision.
+  string      event_id     = 1;
+  ESEventType event_type   = 2;
+  int32       pid          = 3;
+  string      process_path = 4;
+  bool        is_auth      = 5;
+
+  oneof event_data {
+    OpenEvent   open   = 6;
+    ExecEvent   exec   = 7;
+    RenameEvent rename = 8;
+    UnlinkEvent unlink = 9;
+    ForkEvent   fork   = 10;
+    ExitEvent   exit   = 11;
+    WriteEvent  write  = 12;
+  }
+}
+
+message OpenEvent   { string path = 1; int32 fflag = 2; }
+message ExecEvent   { string path = 1; repeated string args = 2; }
+message RenameEvent { string source = 1; string destination = 2; }
+message UnlinkEvent { string path = 1; }
+message ForkEvent   { int32 child_pid = 1; }
+message ExitEvent   { int32 stat = 1; }
+message WriteEvent  { string path = 1; }
