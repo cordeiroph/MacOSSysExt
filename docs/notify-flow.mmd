@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber
+    participant K  as macOS Kernel
+    participant S  as sysext
+    participant H  as Handler
+    participant B  as EventBus
+    participant G  as gRPC Server
+    participant C1 as Client A
+    participant C2 as Client B
+
+    K  ->>  S  : NOTIFY_FORK
+    Note over S : no auth response needed
+    S  ->>  S  : enqueue to dispatchCh
+    S  ->>  H  : HandleEvent(event)
+    H  ->>  B  : Dispatch(event)
+    B  ->>  B  : apply per-client filter
+    B  -->> G  : notify ← EventNotification
+    Note over B,G : Client B filtered out<br/>(blocklist / type mismatch)
+    G  ->>  C1 : stream.Send(notification)
+    Note over C1: prints event, no reply needed

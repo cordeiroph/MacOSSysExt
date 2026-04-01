@@ -1,0 +1,37 @@
+sequenceDiagram
+    autonumber
+    participant K  as macOS Kernel
+    participant S  as sysext
+    participant H  as Handler
+    participant B  as EventBus
+    participant A  as Aggregator
+    participant G  as gRPC Server
+    participant C1 as Client A
+    participant C2 as Client B
+
+    K  ->>  S  : AUTH_OPEN / AUTH_EXEC
+    Note over S : register pendingAuth<br/>start 5 s safety timer
+    S  ->>  S  : enqueue to dispatchCh
+    S  ->>  H  : HandleEvent(event)
+    H  ->>  B  : Dispatch(event)
+    B  ->>  B  : apply per-client filter
+    B  -->> G  : notify ← EventNotification
+    B  -->> G  : notify ← EventNotification
+    G  ->>  C1 : stream.Send(notification)
+    G  ->>  C2 : stream.Send(notification)
+    H  ->>  A  : Expect(eventID, [sessA, sessB])
+    Note over A : start 4 s timeout<br/>track {sessA, sessB}
+
+    C1 ->>  G  : AuthDecision{allow: true}
+    G  ->>  H  : OnMessage(sessA, decision)
+    H  ->>  A  : Record(sessA, allow=true)
+    Note over A : 1 / 2 received
+
+    C2 ->>  G  : AuthDecision{allow: false}
+    G  ->>  H  : OnMessage(sessB, decision)
+    H  ->>  A  : Record(sessB, allow=false)
+    Note over A : 2 / 2 — any-block wins → DENY
+
+    A  ->>  S  : RespondAuth(eventID, deny)
+    S  ->>  K  : es_respond_auth_result(DENY)
+    Note over K : operation blocked
