@@ -62,6 +62,13 @@ sign: build install-profile
 		--options runtime \
 		$(SERVER)
 	@echo "signed $(SERVER)"
+	codesign \
+		--force \
+		--sign "$(SIGN_IDENTITY)" \
+		--identifier "$(BUNDLE_ID).client" \
+		--options runtime \
+		$(CLIENT)
+	@echo "signed $(CLIENT)"
 
 # dev: signs with Apple Development identity + installs the dev provisioning
 # profile. Requires a development profile that covers endpoint-security.client
@@ -80,6 +87,12 @@ dev: build
 		--entitlements $(ENTITLE) \
 		$(SERVER)
 	@echo "dev-signed $(SERVER)"
+	codesign \
+		--force \
+		--sign "$(DEV_SIGN_IDENTITY)" \
+		--identifier "$(BUNDLE_ID).client" \
+		$(CLIENT)
+	@echo "dev-signed $(CLIENT)"
 
 # dev-adhoc: signs with the Apple Development certificate but without a
 # provisioning profile. Two kernel enforcements must both be disabled:
@@ -105,12 +118,18 @@ dev-adhoc: build
 		--entitlements $(ENTITLE) \
 		$(SERVER)
 	@echo "dev-adhoc signed $(SERVER) (requires amfi_get_out_of_my_way=0x1 cs_enforcement_disable=1)"
+	codesign \
+		--force \
+		--sign "$(DEV_SIGN_IDENTITY)" \
+		--identifier "$(BUNDLE_ID).client" \
+		$(CLIENT)
+	@echo "dev-adhoc signed $(CLIENT)"
 
 notarize: sign
 	@test -n "$(NOTARY_PROFILE)" || \
 		{ echo "error: NOTARY_PROFILE is not set in config.mk"; exit 1; }
 	rm -f $(ZIP_NAME)
-	zip $(ZIP_NAME) $(SERVER)
+	zip $(ZIP_NAME) $(SERVER) $(CLIENT)
 	xcrun notarytool submit $(ZIP_NAME) \
 		--keychain-profile "$(NOTARY_PROFILE)" \
 		--wait

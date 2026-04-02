@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"google.golang.org/grpc"
@@ -23,18 +24,12 @@ import (
 	pb "github.com/cordeiroph/MacOSSysExt/pkg/monitor"
 )
 
+// editTextWatchedExts lists the file extensions the client analyses when EditText
+// opens a file. .txt events are blocked; all others are logged and allowed.
+var editTextWatchedExts = []string{".txt", ".doc", ".docx"}
+
 var eventTypeNames = map[pb.ESEventType]string{
-	pb.ESEventNotifyOpen:   "NOTIFY_OPEN",
 	pb.ESEventAuthOpen:     "AUTH_OPEN",
-	pb.ESEventNotifyExec:   "NOTIFY_EXEC",
-	pb.ESEventAuthExec:     "AUTH_EXEC",
-	pb.ESEventNotifyFork:   "NOTIFY_FORK",
-	pb.ESEventNotifyExit:   "NOTIFY_EXIT",
-	pb.ESEventAuthUnlink:   "AUTH_UNLINK",
-	pb.ESEventNotifyUnlink: "NOTIFY_UNLINK",
-	pb.ESEventAuthRename:   "AUTH_RENAME",
-	pb.ESEventNotifyRename: "NOTIFY_RENAME",
-	pb.ESEventNotifyWrite:  "NOTIFY_WRITE",
 }
 
 func main() {
@@ -119,6 +114,10 @@ func main() {
 				pb.ESEventAuthExec,
 				pb.ESEventNotifyFork,
 			},
+			WatchedProcessPaths: []string{
+				"TextEdit",
+				"sublime_text",
+			},
 		},
 	})
 	if err != nil {
@@ -145,13 +144,27 @@ func main() {
 
 		printEvent(notif)
 
-		// AUTO-ALLOW: send allow for every AUTH event.
-		// Replace this logic with your own policy to selectively deny.
+		// AUTH decisions: inspect EditText file-open events for watched extensions.
+		// .txt → block; .doc/.docx → log and allow; everything else → allow silently.
 		if notif.IsAuth && notif.EventID != "" {
+			allow := true
+			if strings.Contains(notif.ProcessPath, "TextEdit") && notif.Open != nil {
+				for _, ext := range editTextWatchedExts {
+					if strings.HasSuffix(notif.Open.Path, ext) {
+						if ext == ".txt" {
+							allow = false
+							slog.Info("blocking EditText open", "file", notif.Open.Path)
+						} else {
+							slog.Info("observed EditText open", "file", notif.Open.Path)
+						}
+						break
+					}
+				}
+			}
 			if err := stream.Send(&pb.ClientMessage{
 				Decision: &pb.AuthDecision{
 					EventID: notif.EventID,
-					Allow:   true,
+					Allow:   allow,
 				},
 			}); err != nil {
 				slog.Warn("send decision failed", "event_id", notif.EventID, "error", err)
